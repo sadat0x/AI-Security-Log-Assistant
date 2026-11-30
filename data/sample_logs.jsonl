@@ -1,0 +1,15 @@
+{"timestamp":"2026-11-30T09:00:00Z","source_ip":"198.51.100.10","username":"alice","event_type":"login_success","severity":"LOW","message":"Successful login"}
+{"timestamp":"2026-11-30T09:01:00Z","source_ip":"198.51.100.11","username":"bob","event_type":"login_success","severity":"LOW","message":"Successful login"}
+{"timestamp":"2026-11-30T09:02:00Z","source_ip":"198.51.100.12","username":"carol","event_type":"login_success","severity":"LOW","message":"Successful login"}
+{"timestamp":"2026-11-30T09:03:00Z","source_ip":"198.51.100.13","username":"david","event_type":"login_success","severity":"LOW","message":"Successful login"}
+{"timestamp":"2026-11-30T09:04:00Z","source_ip":"198.51.100.14","username":"emma","event_type":"login_success","severity":"LOW","message":"Successful login"}
+{"timestamp":"2026-11-30T09:00:00Z","source_ip":"203.0.113.50","username":"admin","event_type":"login_failure","severity":"MEDIUM","message":"Failed login attempt"}
+{"timestamp":"2026-11-30T09:01:00Z","source_ip":"203.0.113.50","username":"admin","event_type":"login_failure","severity":"MEDIUM","message":"Failed login attempt"}
+{"timestamp":"2026-11-30T09:02:00Z","source_ip":"203.0.113.50","username":"admin","event_type":"login_failure","severity":"MEDIUM","message":"Failed login attempt"}
+{"timestamp":"2026-11-30T09:03:00Z","source_ip":"203.0.113.50","username":"admin","event_type":"login_failure","severity":"MEDIUM","message":"Failed login attempt"}
+{"timestamp":"2026-11-30T09:04:00Z","source_ip":"203.0.113.50","username":"admin","event_type":"login_failure","severity":"MEDIUM","message":"Failed login attempt"}
+{"timestamp":"2026-11-30T09:05:00Z","source_ip":"203.0.113.60","username":"alice","event_type":"suspicious_login","severity":"MEDIUM","message":"Login from unusual location"}
+{"timestamp":"2026-11-30T09:06:00Z","source_ip":"203.0.113.61","username":"bob","event_type":"suspicious_login","severity":"MEDIUM","message":"Unusual login behavior"}
+{"timestamp":"2026-11-30T09:07:00Z","source_ip":"203.0.113.62","username":"carol","event_type":"suspicious_login","severity":"MEDIUM","message":"Suspicious authentication pattern"}
+{"timestamp":"2026-11-30T09:08:00Z","source_ip":"203.0.113.70","username":"admin","event_type":"privilege_escalation","severity":"HIGH","message":"Unexpected privilege escalation"}
+{"timestamp":"2026-11-30T09:09:00Z","source_ip":"203.0.113.80","username":"system","event_type":"suspicious_process_execution","severity":"HIGH","message":"Suspicious process execution detected"}

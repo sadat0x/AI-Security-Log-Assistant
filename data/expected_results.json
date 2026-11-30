@@ -1,0 +1,18 @@
+{
+  "total_events": 15,
+  "expected_threats": 6,
+  "expected_findings": {
+    "possible_brute_force": 1,
+    "suspicious_login": 3,
+    "privilege_escalation": 1,
+    "suspicious_process_execution": 1
+  },
+  "expected_severity_summary": {
+    "LOW": 0,
+    "MEDIUM": 3,
+    "HIGH": 3,
+    "CRITICAL": 0
+  },
+  "normal_login_events": 5,
+  "expected_normal_login_findings": 0
+}
