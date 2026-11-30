@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-30T16:55:23.461248Z", "source_ip": "127.0.0.1", "username": "sshtest", "event_type": "login_success", "severity": "LOW", "message": "Accepted password for sshtest from 127.0.0.1 port 53352 ssh2"}
+{"timestamp": "2026-11-30T16:56:27.696750Z", "source_ip": "127.0.0.1", "username": "sshtest", "event_type": "login_failure", "severity": "MEDIUM", "message": "Failed password for sshtest from 127.0.0.1 port 42616 ssh2"}
