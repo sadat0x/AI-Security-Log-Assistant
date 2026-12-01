@@ -1,3 +1,8 @@
+
+from collections import defaultdict, deque
+from datetime import datetime, timedelta
+
+
 DETECTION_RULES = {
     "suspicious_login": (
         "MEDIUM",
@@ -14,27 +19,159 @@ DETECTION_RULES = {
 }
 
 
-def detect_threats(events: list[dict]) -> list[dict]:
+def create_finding(
+    index, event, threat_type, severity,
+    description, confidence, evidence, mitre_attack=None
+):
+    return {
+        "event_id": f"EVT-{index:03d}",
+        "event_type": event["event_type"],
+        "source_ip": event["source_ip"],
+        "username": event["username"],
+        "threat_detected": True,
+        "threat_type": threat_type,
+        "severity": severity,
+        "confidence": confidence,
+        "description": description,
+        "timestamp": event["timestamp"],
+        "evidence": evidence,
+        "mitre_attack": mitre_attack
+    }
+
+
+def detect_threats(
+    events: list[dict],
+    brute_force_threshold: int = 5,
+    spray_threshold: int = 5,
+    window_minutes: int = 5
+) -> list[dict]:
+
+    if min(brute_force_threshold, spray_threshold) < 2:
+        raise ValueError("Thresholds must be at least 2.")
+
+    if window_minutes <= 0:
+        raise ValueError("Time window must be positive.")
+
     findings = []
+    failures = defaultdict(deque)
+    window = timedelta(minutes=window_minutes)
 
-    for index, event in enumerate(events, 1):
+    ordered_events = sorted(
+        enumerate(events, 1),
+        key=lambda item: datetime.fromisoformat(
+            item[1]["timestamp"].replace("Z", "+00:00")
+        )
+    )
+
+    for index, event in ordered_events:
+        timestamp = datetime.fromisoformat(
+            event["timestamp"].replace("Z", "+00:00")
+        )
+
         event_type = event["event_type"]
+        source_ip = event["source_ip"]
 
-        if event_type not in DETECTION_RULES:
-            continue
+        # Preserve the original detection rules.
+        if event_type in DETECTION_RULES:
+            severity, description = DETECTION_RULES[event_type]
 
-        severity, description = DETECTION_RULES[event_type]
+            findings.append(create_finding(
+                index, event, event_type,
+                severity, description, 1.0,
+                [event.copy()]
+            ))
 
-        findings.append({
-            "event_id": f"EVT-{index:03d}",
-            "event_type": event_type,
-            "source_ip": event["source_ip"],
-            "username": event["username"],
-            "threat_detected": True,
-            "threat_type": event_type,
-            "severity": severity,
-            "confidence": 1.0,
-            "description": description
-        })
+        history = failures[source_ip]
+
+        # Remove failures outside the rolling time window.
+        while history and timestamp - history[0][0] > window:
+            history.popleft()
+
+        if event_type == "login_failure":
+
+            previous_count = len(history)
+            previous_users = {
+                record["username"]
+                for _, record in history
+            }
+
+            history.append((timestamp, event))
+
+            failure_count = len(history)
+            usernames = {
+                record["username"]
+                for _, record in history
+            }
+
+            evidence = [
+                record.copy() for _, record in history
+            ]
+
+            # Rule 1: Possible brute-force activity.
+            if previous_count < brute_force_threshold <= failure_count:
+
+                mitre = None
+
+                if len(usernames) == 1:
+                    mitre = {
+                        "technique_id": "T1110.001",
+                        "technique_name": "Password Guessing"
+                    }
+
+                findings.append(create_finding(
+                    index,
+                    event,
+                    "possible_brute_force",
+                    "HIGH",
+                    f"{failure_count} failed login attempts "
+                    f"from {source_ip} within "
+                    f"{window_minutes} minutes.",
+                    0.85,
+                    evidence,
+                    mitre
+                ))
+
+            # Rule 2: Possible password spraying.
+            if len(previous_users) < spray_threshold <= len(usernames):
+
+                findings.append(create_finding(
+                    index,
+                    event,
+                    "possible_password_spraying",
+                    "HIGH",
+                    f"Failed authentication attempts against "
+                    f"{len(usernames)} distinct usernames "
+                    f"from {source_ip} within "
+                    f"{window_minutes} minutes.",
+                    0.80,
+                    evidence,
+                    {
+                        "technique_id": "T1110.003",
+                        "technique_name": "Password Spraying"
+                    }
+                ))
+
+        # Rule 3: Successful login following repeated failures.
+        elif event_type == "login_success":
+
+            if len(history) >= brute_force_threshold:
+
+                evidence = [
+                    record.copy() for _, record in history
+                ]
+                evidence.append(event.copy())
+
+                findings.append(create_finding(
+                    index,
+                    event,
+                    "success_after_failures",
+                    "HIGH",
+                    f"Successful login for {event['username']} "
+                    f"from {source_ip} following "
+                    f"{len(history)} failed attempts within "
+                    f"{window_minutes} minutes.",
+                    0.90,
+                    evidence
+                ))
 
     return findings
