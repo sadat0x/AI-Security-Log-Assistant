@@ -373,3 +373,147 @@ def test_report_ai_matching_same_event():
 
     for finding in report["findings"]:
         assert finding["ai_summary"] == finding["threat_type"]
+
+
+# Additional edge-case tests requested during PR #1 review.
+
+import pytest
+
+
+def test_mixed_timezone_timestamps():
+    events = [auth_event(i) for i in range(5)]
+    events[2]["timestamp"] = "2026-11-30T10:02:00"
+
+    assert "possible_brute_force" in threat_types(events)
+
+
+def test_success_different_username_same_ip():
+    events = [auth_event(i) for i in range(5)]
+    events.append(
+        auth_event(
+            5,
+            username="different_user",
+            event_type="login_success"
+        )
+    )
+
+    assert "success_after_failures" not in threat_types(events)
+
+
+def test_no_repeated_success_alert():
+    events = [auth_event(i) for i in range(5)]
+    events.append(auth_event(4.5, event_type="login_success"))
+    events.append(auth_event(5, event_type="login_success"))
+
+    assert threat_types(events).count(
+        "success_after_failures"
+    ) == 1
+
+
+@pytest.mark.parametrize("field", [
+    "timestamp",
+    "source_ip",
+    "username",
+    "event_type",
+    "severity",
+    "message"
+])
+def test_missing_event_field(field):
+    event = auth_event()
+    del event[field]
+
+    with pytest.raises(ValueError):
+        detect_threats([event])
+
+
+@pytest.mark.parametrize("field,value", [
+    ("timestamp", "invalid-timestamp"),
+    ("timestamp", None),
+    ("source_ip", None),
+    ("username", None),
+    ("event_type", None)
+])
+def test_malformed_event_field(field, value):
+    event = auth_event()
+    event[field] = value
+
+    with pytest.raises(ValueError):
+        detect_threats([event])
+
+
+def test_new_failure_sequence_after_success():
+    events = [auth_event(i) for i in range(5)]
+    events.append(auth_event(5, event_type="login_success"))
+
+    events.extend(auth_event(i) for i in range(6, 11))
+    events.append(auth_event(11, event_type="login_success"))
+
+    assert threat_types(events).count(
+        "success_after_failures"
+    ) == 2
+
+
+def test_success_preserves_other_user_failures():
+    events = [
+        auth_event(i, username="admin")
+        for i in range(5)
+    ]
+
+    events.append(
+        auth_event(
+            4.5,
+            username="other_user",
+            event_type="login_success"
+        )
+    )
+
+    events.append(
+        auth_event(5, username="admin", event_type="login_success")
+    )
+
+    assert threat_types(events).count(
+        "success_after_failures"
+    ) == 1
+
+
+def test_success_preserves_ip_failure_history():
+    events = [auth_event(i) for i in range(3)]
+    events.append(auth_event(3, event_type="login_success"))
+    events.extend(auth_event(i) for i in [4, 5])
+    events.append(auth_event(5, event_type="login_success"))
+
+    types = threat_types(events)
+
+    assert types.count("possible_brute_force") == 1
+    assert "success_after_failures" not in types
+
+
+def test_success_preserves_password_spraying_history():
+    events = [
+        auth_event(i, username=f"user{i}")
+        for i in range(4)
+    ]
+
+    events.append(
+        auth_event(
+            3.5,
+            username="user0",
+            event_type="login_success"
+        )
+    )
+
+    events.append(auth_event(4, username="user4"))
+
+    assert "possible_password_spraying" in threat_types(events)
+
+
+def test_non_utc_timezone_offsets():
+    events = [auth_event(i) for i in range(5)]
+
+    events[0]["timestamp"] = "2026-11-30T05:00:00-05:00"
+    events[2]["timestamp"] = "2026-11-30T12:02:00+02:00"
+    events[4]["timestamp"] = "2026-11-30T10:04:00Z"
+
+    events.reverse()
+
+    assert "possible_brute_force" in threat_types(events)

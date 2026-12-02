@@ -1,6 +1,6 @@
 
 from collections import defaultdict, deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 DETECTION_RULES = {
@@ -17,6 +17,46 @@ DETECTION_RULES = {
         "Suspicious process activity requires review."
     )
 }
+
+REQUIRED_EVENT_FIELDS = (
+    "timestamp",
+    "source_ip",
+    "username",
+    "event_type",
+    "severity",
+    "message"
+)
+
+def normalize_timestamp(value):
+    timestamp = datetime.fromisoformat(
+        value.replace("Z", "+00:00")
+    )
+
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+
+    return timestamp.astimezone(timezone.utc)
+def validate_event(event, index):
+    if not isinstance(event, dict):
+        raise ValueError(f"Event {index} must be a dictionary.")
+
+    for field in REQUIRED_EVENT_FIELDS:
+        if field not in event:
+            raise ValueError(
+                f"Event {index}: missing required field '{field}'."
+            )
+
+        if not isinstance(event[field], str) or not event[field].strip():
+            raise ValueError(
+                f"Event {index}: invalid value for field '{field}'."
+            )
+
+    try:
+        normalize_timestamp(event["timestamp"])
+    except ValueError as exc:
+        raise ValueError(
+            f"Event {index}: invalid timestamp."
+        ) from exc
 
 
 def create_finding(
@@ -51,21 +91,23 @@ def detect_threats(
 
     if window_minutes <= 0:
         raise ValueError("Time window must be positive.")
-
+    for index, event in enumerate(events, 1):
+        validate_event(event, index)
     findings = []
     failures = defaultdict(deque)
+    account_failures = defaultdict(deque)
     window = timedelta(minutes=window_minutes)
 
     ordered_events = sorted(
         enumerate(events, 1),
-        key=lambda item: datetime.fromisoformat(
-            item[1]["timestamp"].replace("Z", "+00:00")
+        key=lambda item: normalize_timestamp(
+            item[1]["timestamp"]
         )
     )
 
     for index, event in ordered_events:
-        timestamp = datetime.fromisoformat(
-            event["timestamp"].replace("Z", "+00:00")
+        timestamp = normalize_timestamp(
+            event["timestamp"]
         )
 
         event_type = event["event_type"]
@@ -82,6 +124,11 @@ def detect_threats(
             ))
 
         history = failures[source_ip]
+        account_key = (source_ip, event["username"])
+        account_history = account_failures[account_key]
+
+        while account_history and timestamp - account_history[0][0] > window:
+            account_history.popleft()
 
         # Remove failures outside the rolling time window.
         while history and timestamp - history[0][0] > window:
@@ -96,6 +143,7 @@ def detect_threats(
             }
 
             history.append((timestamp, event))
+            account_history.append((timestamp, event))
 
             failure_count = len(history)
             usernames = {
@@ -153,12 +201,14 @@ def detect_threats(
 
         # Rule 3: Successful login following repeated failures.
         elif event_type == "login_success":
+            matching_failures = list(account_history)
 
-            if len(history) >= brute_force_threshold:
-
+            if len(matching_failures) >= brute_force_threshold:
                 evidence = [
-                    record.copy() for _, record in history
+                    record.copy()
+                    for _, record in matching_failures
                 ]
+
                 evidence.append(event.copy())
 
                 findings.append(create_finding(
@@ -168,10 +218,13 @@ def detect_threats(
                     "HIGH",
                     f"Successful login for {event['username']} "
                     f"from {source_ip} following "
-                    f"{len(history)} failed attempts within "
+                    f"{len(matching_failures)} failed attempts within "
                     f"{window_minutes} minutes.",
                     0.90,
                     evidence
                 ))
+
+            # Reset only account-specific correlation history.
+            account_failures.pop(account_key, None)
 
     return findings
