@@ -1,38 +1,24 @@
-from datetime import datetime, timedelta, timezone
-from collections import defaultdict
-
 from src.parser import parse_logs
+from src.detection_engine import detect_threats
 
 
-def test_five_failures_from_same_ip():
+def test_five_failures_from_same_ip_detect_brute_force():
     events = parse_logs("data/ssh_bruteforce.jsonl")
 
-    failures = [
-        event for event in events
-        if event["event_type"] == "login_failure"
+    findings = detect_threats(events)
+
+    brute_force_findings = [
+        finding for finding in findings
+        if finding["threat_type"] == "possible_brute_force"
     ]
 
-    groups = defaultdict(list)
+    assert len(brute_force_findings) >= 1
 
-    for event in failures:
-        groups[event["source_ip"]].append(
-            datetime.fromisoformat(
-                event["timestamp"].replace("Z", "+00:00")
-            )
-        )
+    finding = brute_force_findings[0]
 
-    detected = False
-
-    for timestamps in groups.values():
-        timestamps.sort()
-
-        for start in timestamps:
-            count = sum(
-                start <= timestamp <= start + timedelta(minutes=5)
-                for timestamp in timestamps
-            )
-
-            if count >= 5:
-                detected = True
-
-    assert detected
+    assert finding["severity"] == "HIGH"
+    assert finding["source_ip"] == "127.0.0.1"
+    assert finding["username"] == "sshtest"
+    assert finding["mitre_attack"]["technique_id"] == "T1110.001"
+    assert finding["mitre_attack"]["technique_name"] == "Password Guessing"
+    assert len(finding["evidence"]) == 5
