@@ -1,0 +1,92 @@
+{
+    "report_title": "Security Log Analysis Report",
+    "generated_at": "2026-12-07T17:13:36.589881+00:00",
+    "total_events": 5,
+    "total_findings": 1,
+    "severity_summary": {
+        "LOW": 0,
+        "MEDIUM": 0,
+        "HIGH": 1,
+        "CRITICAL": 0
+    },
+    "threat_summary": {
+        "possible_brute_force": 1
+    },
+    "findings": [
+        {
+            "event_id": "EVT-005",
+            "timestamp": "2026-12-07T17:11:33.712995Z",
+            "event_type": "login_failure",
+            "source_ip": "127.0.0.1",
+            "username": "sshtest",
+            "threat_detected": true,
+            "threat_type": "possible_brute_force",
+            "severity": "HIGH",
+            "confidence": 0.85,
+            "description": "5 failed login attempts from 127.0.0.1 within 5 minutes.",
+            "evidence": [
+                {
+                    "timestamp": "2026-12-07T17:11:20.302986Z",
+                    "source_ip": "127.0.0.1",
+                    "username": "sshtest",
+                    "event_type": "login_failure",
+                    "severity": "MEDIUM",
+                    "message": "Failed password for sshtest from 127.0.0.1 port 45470 ssh2"
+                },
+                {
+                    "timestamp": "2026-12-07T17:11:23.830740Z",
+                    "source_ip": "127.0.0.1",
+                    "username": "sshtest",
+                    "event_type": "login_failure",
+                    "severity": "MEDIUM",
+                    "message": "Failed password for sshtest from 127.0.0.1 port 52622 ssh2"
+                },
+                {
+                    "timestamp": "2026-12-07T17:11:26.974667Z",
+                    "source_ip": "127.0.0.1",
+                    "username": "sshtest",
+                    "event_type": "login_failure",
+                    "severity": "MEDIUM",
+                    "message": "Failed password for sshtest from 127.0.0.1 port 52632 ssh2"
+                },
+                {
+                    "timestamp": "2026-12-07T17:11:30.105377Z",
+                    "source_ip": "127.0.0.1",
+                    "username": "sshtest",
+                    "event_type": "login_failure",
+                    "severity": "MEDIUM",
+                    "message": "Failed password for sshtest from 127.0.0.1 port 52642 ssh2"
+                },
+                {
+                    "timestamp": "2026-12-07T17:11:33.712995Z",
+                    "source_ip": "127.0.0.1",
+                    "username": "sshtest",
+                    "event_type": "login_failure",
+                    "severity": "MEDIUM",
+                    "message": "Failed password for sshtest from 127.0.0.1 port 35340 ssh2"
+                }
+            ],
+            "mitre_attack": {
+                "technique_id": "T1110.001",
+                "technique_name": "Password Guessing"
+            },
+            "ai_summary": "Possible brute-force activity detected.",
+            "ai_explanation": "Repeated authentication failures may indicate unauthorized access attempts.",
+            "analysis_method": "ai_assisted_selection",
+            "ai_model": "qwen2.5:0.5b",
+            "fallback_reason": null,
+            "recommendations": [
+                "Review failed authentication records.",
+                "Consider authentication rate limiting.",
+                "Enable multi-factor authentication where supported.",
+                "Review account protection and authentication settings."
+            ]
+        }
+    ],
+    "limitations": [
+        "Findings indicate possible threats, not confirmed attacks.",
+        "Confidence scores are not calibrated probabilities.",
+        "Multiple findings may relate to the same event.",
+        "AI-assisted recommendations require human review."
+    ]
+}
