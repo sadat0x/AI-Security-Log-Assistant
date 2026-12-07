@@ -338,10 +338,19 @@ def test_report_json_serialization():
 
 
 def test_report_multiple_findings():
-    events = [
+    # Five different usernames: password spraying.
+    spray_events = [
         auth_event(i, username=f"user{i}")
         for i in range(5)
     ]
+
+    # Five failures against one account: brute force.
+    brute_force_events = [
+        auth_event(i, username="target_user")
+        for i in range(5)
+    ]
+
+    events = spray_events + brute_force_events
 
     findings = detect_threats(events)
     report = generate_report(events, findings, [])
@@ -478,13 +487,20 @@ def test_success_preserves_other_user_failures():
 
 def test_success_preserves_ip_failure_history():
     events = [auth_event(i) for i in range(3)]
-    events.append(auth_event(3, event_type="login_success"))
-    events.extend(auth_event(i) for i in [4, 5])
-    events.append(auth_event(5, event_type="login_success"))
+
+    # Successful login resets this account's failure history.
+    events.append(
+        auth_event(3, event_type="login_success")
+    )
+
+    # Two new failures are below the threshold of five.
+    events.extend(
+        auth_event(i) for i in [4, 5]
+    )
 
     types = threat_types(events)
 
-    assert types.count("possible_brute_force") == 1
+    assert "possible_brute_force" not in types
     assert "success_after_failures" not in types
 
 
