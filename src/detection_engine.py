@@ -151,16 +151,23 @@ def detect_threats(
                 for _, record in history
             }
 
-            evidence = [
+            account_evidence = [
+                record.copy() for _, record in account_history
+            ]
+
+            ip_evidence = [
                 record.copy() for _, record in history
             ]
 
-            # Rule 1: Possible brute-force activity.
-            if previous_count < brute_force_threshold <= failure_count:
+            #Rule 1: Possible brute-force activity.
+            previous_account_count = len(account_history) - 1
+            account_failure_count = len(account_history)
+
+            if previous_account_count < brute_force_threshold <= account_failure_count:
 
                 mitre = None
 
-                if len(usernames) == 1:
+                if account_failure_count >= brute_force_threshold:
                     mitre = {
                         "technique_id": "T1110.001",
                         "technique_name": "Password Guessing"
@@ -171,11 +178,11 @@ def detect_threats(
                     event,
                     "possible_brute_force",
                     "HIGH",
-                    f"{failure_count} failed login attempts "
+                    f"{account_failure_count} failed login attempts "
                     f"from {source_ip} within "
                     f"{window_minutes} minutes.",
                     0.85,
-                    evidence,
+                    account_evidence,
                     mitre
                 ))
 
@@ -192,7 +199,7 @@ def detect_threats(
                     f"from {source_ip} within "
                     f"{window_minutes} minutes.",
                     0.80,
-                    evidence,
+                    ip_evidence,
                     {
                         "technique_id": "T1110.003",
                         "technique_name": "Password Spraying"
